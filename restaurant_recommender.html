@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restaurant Recommender — Step-by-Step</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #12121a;
+    --card:     #1a1a26;
+    --border:   #2a2a3a;
+    --accent:   #ff6b35;
+    --accent2:  #00d4aa;
+    --accent3:  #7c6af7;
+    --text:     #e8e6f0;
+    --muted:    #6b6880;
+    --gold:     #f5c842;
+    --danger:   #ff4d6d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BG ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* ── HEADER ── */
+  .hero { text-align: center; padding: 48px 0 40px; }
+  .hero-eyebrow {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--accent2); border: 1px solid rgba(0,212,170,.25);
+    padding: 5px 14px; border-radius: 20px; margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800; line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent3) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { color: var(--muted); margin-top: 14px; font-size: 15px; max-width: 480px; margin-left: auto; margin-right: auto; }
+
+  /* ── INPUT PANEL ── */
+  .input-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 28px 24px;
+    margin-bottom: 32px;
+  }
+  .input-panel label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .input-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .uid-input {
+    flex: 1; min-width: 200px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 16px;
+    font-family: 'DM Mono', monospace; font-size: 14px; color: var(--text);
+    outline: none; transition: border-color .2s;
+  }
+  .uid-input:focus { border-color: var(--accent3); }
+  .uid-input::placeholder { color: var(--muted); }
+
+  .quick-users { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .quick-pill {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 14px;
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted);
+    cursor: pointer; transition: all .2s;
+  }
+  .quick-pill:hover { border-color: var(--accent3); color: var(--accent3); }
+  .quick-pill.new-user { border-color: rgba(245,200,66,.25); color: var(--gold); }
+  .quick-pill.new-user:hover { background: rgba(245,200,66,.08); }
+
+  .btn {
+    background: var(--accent3); border: none; border-radius: 10px;
+    padding: 13px 28px; color: white;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .btn:hover { background: #9485ff; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  /* ── PIPELINE STEPS ── */
+  .section-title {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 16px;
+  }
+
+  .pipeline { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+
+  .step-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    transition: border-color .3s;
+    opacity: 0; transform: translateY(12px);
+    animation: slideUp .4s forwards;
+  }
+  @keyframes slideUp { to { opacity: 1; transform: none; } }
+  .step-card.active  { border-color: var(--accent3); }
+  .step-card.done    { border-color: rgba(0,212,170,.35); }
+  .step-card.error   { border-color: rgba(255,77,109,.4); }
+
+  .step-header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 20px; cursor: pointer;
+    user-select: none;
+  }
+  .step-num {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+    flex-shrink: 0;
+    background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+    transition: all .3s;
+  }
+  .step-card.active  .step-num { background: rgba(124,106,247,.2); color: var(--accent3); border-color: var(--accent3); }
+  .step-card.done    .step-num { background: rgba(0,212,170,.15); color: var(--accent2); border-color: var(--accent2); }
+  .step-card.error   .step-num { background: rgba(255,77,109,.15); color: var(--danger); border-color: var(--danger); }
+
+  .step-meta { flex: 1; }
+  .step-meta h3 { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; }
+  .step-meta p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .step-badge {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    padding: 4px 10px; border-radius: 6px;
+    background: var(--surface); color: var(--muted);
+  }
+  .step-card.active .step-badge  { background: rgba(124,106,247,.15); color: var(--accent3); }
+  .step-card.done   .step-badge  { background: rgba(0,212,170,.1);    color: var(--accent2); }
+
+  .step-body {
+    padding: 0 20px 0; max-height: 0; overflow: hidden;
+    transition: max-height .4s ease, padding .3s;
+  }
+  .step-body.open { max-height: 800px; padding: 0 20px 20px; }
+
+  .step-divider { border: none; border-top: 1px solid var(--border); margin-bottom: 16px; }
+
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 580px) { .detail-grid { grid-template-columns: 1fr; } }
+
+  .detail-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .detail-card .dc-label {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+  }
+  .detail-card .dc-value { font-size: 22px; font-weight: 600; font-family: 'Syne', sans-serif; }
+  .detail-card .dc-sub   { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .mono-block {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.8;
+    color: var(--text); white-space: pre-wrap; word-break: break-all;
+  }
+  .mono-block .hl  { color: var(--accent3); }
+  .mono-block .hl2 { color: var(--accent2); }
+  .mono-block .hl3 { color: var(--gold); }
+  .mono-block .dim { color: var(--muted); }
+
+  /* ── NEW USER BANNER ── */
+  .new-user-banner {
+    background: linear-gradient(135deg, rgba(245,200,66,.08), rgba(245,200,66,.03));
+    border: 1px solid rgba(245,200,66,.3);
+    border-radius: 14px; padding: 20px 24px; margin-bottom: 20px;
+    display: none;
+  }
+  .new-user-banner.show { display: block; }
+  .nub-title {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+    color: var(--gold); margin-bottom: 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .nub-title::before { content: '⚠'; font-size: 16px; }
+  .nub-body { font-size: 13px; color: #b0a87a; line-height: 1.7; }
+  .strategy-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 14px; }
+  @media(max-width:580px){ .strategy-grid { grid-template-columns:1fr; } }
+  .strat-card {
+    background: rgba(245,200,66,.05); border: 1px solid rgba(245,200,66,.15);
+    border-radius: 10px; padding: 12px;
+  }
+  .strat-card .sc-title { font-family:'Syne',sans-serif; font-size:12px; font-weight:700; color:var(--gold); margin-bottom:5px; }
+  .strat-card .sc-body  { font-size: 11px; color: #9a9060; line-height: 1.6; }
+
+  /* ── RESULTS ── */
+  .results-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+  }
+  .results-count {
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted);
+  }
+
+  .rec-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .rec-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 20px;
+    display: flex; gap: 16px; align-items: flex-start;
+    transition: border-color .2s, transform .15s;
+    opacity: 0; animation: fadeIn .4s forwards;
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+  .rec-card:hover { border-color: rgba(124,106,247,.4); transform: translateX(3px); }
+
+  .rank-badge {
+    font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800;
+    min-width: 36px; text-align: center; line-height: 1;
+    padding-top: 2px;
+  }
+  .rank-1 { color: var(--gold); }
+  .rank-2 { color: #c0c0c0; }
+  .rank-3 { color: #cd7f32; }
+  .rank-n { color: var(--muted); font-size: 16px; }
+
+  .rec-info { flex: 1; min-width: 0; }
+  .rec-name {
+    font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rec-cat  { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .rec-city { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .score-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .pill {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    padding: 3px 9px; border-radius: 6px; display: flex; align-items: center; gap: 5px;
+  }
+  .pill-cf   { background: rgba(124,106,247,.12); color: var(--accent3); }
+  .pill-cb   { background: rgba(0,212,170,.1);    color: var(--accent2); }
+  .pill-bert { background: rgba(255,107,53,.1);   color: var(--accent);  }
+
+  .rec-stars {
+    text-align: right; flex-shrink: 0; min-width: 64px;
+  }
+  .stars-val {
+    font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800;
+    color: var(--gold);
+  }
+  .stars-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); }
+
+  /* star bar */
+  .star-bar { margin-top: 4px; height: 3px; width: 60px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .star-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--gold), var(--accent)); transition: width .6s; }
+
+  /* ── EMPTY / LOADING ── */
+  .empty { text-align: center; padding: 48px 0; color: var(--muted); }
+  .empty .e-icon { font-size: 40px; margin-bottom: 12px; }
+  .spinner {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-top-color: var(--accent3); border-radius: 50%;
+    animation: spin .7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── USER STATUS BAR ── */
+  .user-status {
+    display: none; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 18px; margin-bottom: 20px;
+    font-size: 13px;
+  }
+  .user-status.show { display: flex; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-known { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .dot-new   { background: var(--gold);    box-shadow: 0 0 8px var(--gold); }
+  .status-text b { font-family: 'DM Mono', monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">Hybrid Recommendation Engine</div>
+    <h1>Restaurant Recommender</h1>
+    <p>Enter any User ID — see how CF + CB + BERT combine to produce your top picks, step by step.</p>
+  </div>
+
+  <!-- INPUT PANEL -->
+  <div class="input-panel">
+    <label>Enter User ID</label>
+    <div class="input-row">
+      <input class="uid-input" id="uidInput" type="text" placeholder="e.g. rLtl8ZkDX5vH5nAx9C3q6g" />
+      <button class="btn" onclick="runRecommendation()">Get Recommendations ↗</button>
+    </div>
+    <div style="margin-top:14px; font-size:12px; color:var(--muted);">Try a sample user:</div>
+    <div class="quick-users" id="quickUsers"></div>
+  </div>
+
+  <!-- USER STATUS -->
+  <div class="user-status" id="userStatus">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text" id="statusText"></div>
+  </div>
+
+  <!-- NEW USER BANNER -->
+  <div class="new-user-banner" id="newUserBanner">
+    <div class="nub-title">New User Detected — Cold Start Problem</div>
+    <div class="nub-body">
+      This user has <strong>no previous reviews</strong> in the dataset. Collaborative Filtering (CF) cannot work
+      because it needs past behaviour to find similar users. The system automatically switches strategy:
+    </div>
+    <div class="strategy-grid">
+      <div class="strat-card">
+        <div class="sc-title">CF Score → Global Mean</div>
+        <div class="sc-body">Instead of personalised CF, every restaurant gets the dataset average CF score (≈ 2.5). No user history needed.</div>
+      </div>
+      <div class="strat-card">
+        <div class="sc-title">CB Score → Cluster Mean</div>
+        <div class="sc-body">Content-based clustering still works perfectly — it's based on restaurant features (category, name), not user history.</div>
+      </div>
+      <div class="strat-card">
+        <div class="sc-title">BERT → Global BERT Mean</div>
+        <div class="sc-body">BERT sentiment scores on all reviews still available. Popular, well-reviewed restaurants float to the top.</div>
+      </div>
+    </div>
+    <div style="margin-top:12px; font-size:12px; color:#7a7050;">
+      Result: New users get <strong>popularity-based recommendations</strong> — the best restaurants by CB + BERT signal, ranked without personal CF. As they review more, CF personalises future results.
+    </div>
+  </div>
+
+  <!-- PIPELINE STEPS -->
+  <div id="pipelineSection" style="display:none;">
+    <div class="section-title">Step-by-Step Pipeline</div>
+    <div class="pipeline" id="pipelineSteps"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="resultsSection" style="display:none;">
+    <div class="results-header">
+      <div class="section-title" style="margin:0">Top Recommendations</div>
+      <div class="results-count" id="resultsCount"></div>
+    </div>
+    <div class="rec-list" id="recList"></div>
+  </div>
+
+  <!-- EMPTY STATE -->
+  <div class="empty" id="emptyState">
+    <div class="e-icon">🍽</div>
+    <div>Enter a User ID above to see personalised restaurant recommendations</div>
+  </div>
+
+</div>
+
+<script>
+// ─── DEMO DATA ────────────────────────────────────────────────────────────────
+const USERS = {
+  "rLtl8ZkDX5vH5nAx9C3q6g": {
+    name: "Alice M.", reviews: 14, isNew: false,
+    reviewed: ["biz001","biz003","biz007"],
+    cf_scores: { biz002:3.8, biz004:4.6, biz005:2.1, biz006:4.4, biz008:1.8, biz009:3.5, biz010:4.2 }
+  },
+  "hG2kPzX9mNvR7sQw4tYuJb": {
+    name: "Bob K.", reviews: 22, isNew: false,
+    reviewed: ["biz002","biz005","biz009"],
+    cf_scores: { biz001:4.5, biz003:3.2, biz004:2.8, biz006:3.9, biz007:4.7, biz008:2.2, biz010:3.6 }
+  },
+  "NEW_USER_001": {
+    name: "New User", reviews: 0, isNew: true,
+    reviewed: [],
+    cf_scores: {}
+  }
+};
+
+const RESTAURANTS = [
+  { id:"biz001", name:"Bella Italia Ristorante", cat:"Italian, Pizza, Pasta",      city:"Phoenix", reviews:342, cluster:0, bert:4.72, cb:4.38 },
+  { id:"biz002", name:"The Burger Republic",     cat:"Burgers, American, Grill",   city:"Phoenix", reviews:289, cluster:1, bert:4.31, cb:4.10 },
+  { id:"biz003", name:"Sakura Sushi & Ramen",    cat:"Japanese, Sushi, Ramen",     city:"Tempe",   reviews:198, cluster:2, bert:4.58, cb:4.25 },
+  { id:"biz004", name:"Casa Mexicana",           cat:"Mexican, Tacos, Burritos",   city:"Phoenix", reviews:411, cluster:3, bert:4.65, cb:4.42 },
+  { id:"biz005", name:"Dragon Palace",           cat:"Chinese, Dim Sum, Noodles",  city:"Mesa",    reviews:156, cluster:2, bert:3.92, cb:3.85 },
+  { id:"biz006", name:"The French Bistro",       cat:"French, European, Fine Dining",city:"Scottsdale",reviews:203,cluster:4,bert:4.48,cb:4.30},
+  { id:"biz007", name:"BBQ Nation",              cat:"BBQ, American, Smokehouse",  city:"Phoenix", reviews:278, cluster:1, bert:4.20, cb:4.05 },
+  { id:"biz008", name:"Spice Garden",            cat:"Indian, Curry, Vegetarian",  city:"Tempe",   reviews:134, cluster:5, bert:3.78, cb:3.60 },
+  { id:"biz009", name:"Mediterranean Oasis",    cat:"Mediterranean, Greek, Seafood",city:"Mesa",   reviews:167, cluster:6, bert:4.15, cb:3.95 },
+  { id:"biz010", name:"Seoul Kitchen",           cat:"Korean, BBQ, Bibimbap",      city:"Phoenix", reviews:221, cluster:2, bert:4.44, cb:4.18 },
+];
+
+const GLOBAL_CF_MEAN = 2.85;
+const GLOBAL_BERT_MEAN = 4.19;
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function minmax(val, minV, maxV, outMin=1, outMax=5) {
+  if (maxV === minV) return (outMin+outMax)/2;
+  return outMin + (val - minV) / (maxV - minV) * (outMax - outMin);
+}
+
+function nmfFactors(cf, cb, bert) {
+  // Simulate NMF: 2 latent factors
+  const f1 = 0.42 * cf + 0.38 * cb + 0.20 * bert; // quality factor
+  const f2 = 0.30 * cf + 0.25 * cb + 0.45 * bert; // sentiment factor
+  return [+(f1.toFixed(3)), +(f2.toFixed(3))];
+}
+
+function dtrPredict(cf, cb, bert, f1, f2) {
+  // Simulate DTR decision logic
+  if (cf > 3.5) {
+    if (bert > 4.3) return Math.min(5, 0.35*cf + 0.25*cb + 0.25*bert + 0.1*f1 + 0.05*f2 + 0.3).toFixed(2);
+    return Math.min(5, 0.35*cf + 0.28*cb + 0.22*bert + 0.1*f1 + 0.05*f2 + 0.1).toFixed(2);
+  } else if (cf > 2.5) {
+    return Math.min(5, 0.28*cf + 0.32*cb + 0.28*bert + 0.07*f1 + 0.05*f2).toFixed(2);
+  } else {
+    return Math.min(5, 0.20*cf + 0.35*cb + 0.30*bert + 0.1*f1 + 0.05*f2 - 0.2).toFixed(2);
+  }
+}
+
+function stars(val) {
+  const n = parseFloat(val);
+  let s = '';
+  for (let i=1; i<=5; i++) s += n >= i ? '★' : (n >= i-0.5 ? '½' : '☆');
+  return s;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── QUICK USER PILLS ────────────────────────────────────────────────────────
+function buildQuickUsers() {
+  const c = document.getElementById('quickUsers');
+  Object.entries(USERS).forEach(([uid, u]) => {
+    const el = document.createElement('div');
+    el.className = 'quick-pill' + (u.isNew ? ' new-user' : '');
+    el.textContent = u.isNew ? `★ ${uid} (new user)` : `${uid.slice(0,14)}... (${u.reviews} reviews)`;
+    el.title = uid;
+    el.onclick = () => { document.getElementById('uidInput').value = uid; runRecommendation(); };
+    c.appendChild(el);
+  });
+}
+
+// ─── PIPELINE STEP RENDERER ──────────────────────────────────────────────────
+function makeStep(num, title, subtitle, badgeText, color, bodyHTML, anim_delay) {
+  const div = document.createElement('div');
+  div.className = 'step-card';
+  div.style.animationDelay = anim_delay + 'ms';
+  div.innerHTML = `
+    <div class="step-header" onclick="toggleStep(this)">
+      <div class="step-num">${num}</div>
+      <div class="step-meta">
+        <h3>${title}</h3>
+        <p>${subtitle}</p>
+      </div>
+      <span class="step-badge">${badgeText}</span>
+    </div>
+    <div class="step-body">
+      <hr class="step-divider">
+      ${bodyHTML}
+    </div>`;
+  return div;
+}
+
+function toggleStep(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+function activateStep(el, state='active') {
+  el.classList.remove('active','done','error');
+  el.classList.add(state);
+}
+
+// ─── MAIN FLOW ────────────────────────────────────────────────────────────────
+async function runRecommendation() {
+  const uid = document.getElementById('uidInput').value.trim();
+  if (!uid) return;
+
+  // Reset UI
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('pipelineSection').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('newUserBanner').classList.remove('show');
+  document.getElementById('userStatus').classList.remove('show');
+
+  const pipeline = document.getElementById('pipelineSteps');
+  pipeline.innerHTML = '';
+  document.getElementById('recList').innerHTML = '';
+
+  const user = USERS[uid] || null;
+  const isNew = !user || user.isNew;
+  const isKnown = !!user && !user.isNew;
+
+  // Status bar
+  const dot = document.getElementById('statusDot');
+  const stxt = document.getElementById('statusText');
+  dot.className = 'status-dot ' + (isNew ? 'dot-new' : 'dot-known');
+  stxt.innerHTML = isNew
+    ? `User <b>${uid}</b> — <span style="color:var(--gold)">New User (0 reviews)</span> — Cold Start Mode Active`
+    : `User <b>${uid}</b> — <span style="color:var(--accent2)">${user.reviews} reviews found</span> — Personalised Mode`;
+  document.getElementById('userStatus').classList.add('show');
+
+  if (isNew) document.getElementById('newUserBanner').classList.add('show');
+
+  document.getElementById('pipelineSection').style.display = 'block';
+
+  // ── STEP 1: User Lookup ───────────────────────────────────────────────────
+  const step1 = makeStep(1, "User Lookup & History Check",
+    "Search the dataset for this User ID and count past reviews",
+    "RUNNING", "#7c6af7",
+    isNew ? `
+      <div class="mono-block">
+<span class="dim"># Searching user database...</span>
+user_id = <span class="hl">"${uid}"</span>
+result  = df[df['user_id'] == user_id]
+
+<span class="hl3">WARNING: User not found in training data!</span>
+Reviews found : <span class="hl">0</span>
+Strategy      : <span class="hl3">COLD START — use global averages</span>
+CF available  : <span class="hl">NO</span>  → fallback = dataset mean (${GLOBAL_CF_MEAN})
+CB available  : <span class="hl">YES</span> → cluster-based scoring still works
+BERT available: <span class="hl">YES</span> → global BERT mean = ${GLOBAL_BERT_MEAN}
+      </div>` : `
+      <div class="mono-block">
+<span class="dim"># Searching user database...</span>
+user_id       = <span class="hl">"${uid}"</span>
+reviews_found = <span class="hl2">${user.reviews}</span>
+restaurants_reviewed = <span class="hl2">${user.reviewed.length}</span>
+already_reviewed = <span class="hl">[${user.reviewed.map(r=>{
+  const biz = RESTAURANTS.find(b=>b.id===r);
+  return biz ? '"'+biz.name.split(' ')[0]+'"' : '"'+r+'"';
+}).join(', ')}]</span>
+
+<span class="hl2">User found! Personalised recommendation mode active.</span>
+CF similarity matrix available : <span class="hl2">YES</span>
+      </div>`,
+    0);
+  pipeline.appendChild(step1);
+  await delay(100); activateStep(step1, 'active');
+  await delay(600); activateStep(step1, 'done');
+  step1.querySelector('.step-badge').textContent = isNew ? 'NEW USER' : `${user.reviews} reviews`;
+
+  // ── STEP 2: Candidate Restaurants ────────────────────────────────────────
+  const candidates = RESTAURANTS.filter(r => !user || user.reviewed.indexOf(r.id) === -1);
+  const step2 = makeStep(2, "Filter Candidate Restaurants",
+    "Remove already-reviewed restaurants — only recommend unseen ones",
+    "RUNNING", "#00d4aa",
+    `<div class="mono-block">
+<span class="dim"># All restaurants in dataset : ${RESTAURANTS.length}</span>
+<span class="dim"># Already reviewed by user   : ${isNew ? 0 : user.reviewed.length}</span>
+candidates = all_restaurants - already_reviewed
+candidates  = <span class="hl2">${candidates.length} restaurants</span>
+
+${candidates.map(r=>`  ✓ <span class="hl2">${r.name}</span> <span class="dim">(${r.cat.split(',')[0].trim()})</span>`).join('\n')}
+    </div>`,
+    100);
+  pipeline.appendChild(step2);
+  await delay(200); activateStep(step2, 'active');
+  await delay(500); activateStep(step2, 'done');
+  step2.querySelector('.step-badge').textContent = `${candidates.length} candidates`;
+
+  // ── STEP 3: CF Scores ─────────────────────────────────────────────────────
+  const cfScores = {};
+  candidates.forEach(r => {
+    cfScores[r.id] = isKnown && user.cf_scores[r.id] != null
+      ? user.cf_scores[r.id] : GLOBAL_CF_MEAN;
+  });
+
+  const step3 = makeStep(3,
+    isNew ? "Collaborative Filtering — Fallback Mode" : "Collaborative Filtering Scores",
+    isNew ? "No user history — using dataset global mean as CF score" : "Cosine similarity with top-40 similar users",
+    "RUNNING", isNew ? "#f5c842" : "#7c6af7",
+    `<div class="mono-block">
+${isNew
+  ? `<span class="hl3">COLD START: No similar users found for "${uid}"</span>
+<span class="dim"># Fallback: all restaurants get global CF mean</span>
+global_cf_mean = <span class="hl3">${GLOBAL_CF_MEAN}</span>
+<span class="dim"># Formula: cf_score = global_mean (no personalisation)</span>`
+  : `<span class="dim"># Finding top-40 users similar to "${uid}"</span>
+<span class="dim"># Using cosine similarity on bert_normalized matrix</span>
+similar_users = sim_df["${uid}"].sort_values(desc=True)[1:41]
+<span class="dim"># Weighted average of similar users' ratings:</span>`}
+
+${candidates.map(r=>`  ${r.name.padEnd(28,' ')} cf = <span class="${isNew?'hl3':'hl'}">${cfScores[r.id].toFixed(2)}</span>`).join('\n')}
+    </div>`,
+    200);
+  pipeline.appendChild(step3);
+  await delay(300); activateStep(step3, 'active');
+  await delay(700); activateStep(step3, 'done');
+  step3.querySelector('.step-badge').textContent = isNew ? 'GLOBAL MEAN' : 'COSINE SIM';
+
+  // ── STEP 4: CB Scores ─────────────────────────────────────────────────────
+  const step4 = makeStep(4, "Content-Based Scores",
+    "Word2Vec + PCA + KMeans cluster mean → cb_predictions",
+    "RUNNING", "#00d4aa",
+    `<div class="mono-block">
+<span class="dim"># CB score = cluster's average bert_normalized (MinMaxScaled to [1,5])</span>
+<span class="dim"># This works for ALL users including new ones!</span>
+<span class="dim"># Cluster map: 0=Italian, 1=American, 2=Asian, 3=Mexican, 4=European, 5=Indian, 6=Mediterranean</span>
+
+${candidates.map(r=>`  ${r.name.padEnd(28,' ')} cluster=<span class="hl">${r.cluster}</span>  cb=<span class="hl2">${r.cb.toFixed(2)}</span>`).join('\n')}
+    </div>`,
+    300);
+  pipeline.appendChild(step4);
+  await delay(400); activateStep(step4, 'active');
+  await delay(500); activateStep(step4, 'done');
+  step4.querySelector('.step-badge').textContent = 'CLUSTER MEAN';
+
+  // ── STEP 5: BERT Scores ───────────────────────────────────────────────────
+  const step5 = makeStep(5, "BERT Sentiment Scores",
+    "Average normalised BERT probability per restaurant",
+    "RUNNING", "#ff6b35",
+    `<div class="mono-block">
+<span class="dim"># BERT reads every review for each restaurant</span>
+<span class="dim"># Outputs probability of positive sentiment [0,1]</span>
+<span class="dim"># MinMaxScaled to [1,5] → bert_normalized</span>
+
+${candidates.map(r=>`  ${r.name.padEnd(28,' ')} bert_prob ≈ <span class="hl">${((r.bert-1)/4).toFixed(2)}</span>  bert_norm = <span class="hl">${r.bert.toFixed(2)}</span>`).join('\n')}
+    </div>`,
+    400);
+  pipeline.appendChild(step5);
+  await delay(500); activateStep(step5, 'active');
+  await delay(600); activateStep(step5, 'done');
+  step5.querySelector('.step-badge').textContent = 'BERT SCORES';
+
+  // ── STEP 6: MinMaxScale + NMF + DTR ──────────────────────────────────────
+  const scores = candidates.map(r => {
+    const cf   = cfScores[r.id];
+    const cb   = r.cb;
+    const bert = r.bert;
+    const cf_s   = minmax(cf,   1, 5);
+    const cb_s   = minmax(cb,   1, 5);
+    const bert_s = minmax(bert, 1, 5);
+    const [f1, f2] = nmfFactors(cf_s, cb_s, bert_s);
+    const pred = parseFloat(dtrPredict(cf_s, cb_s, bert_s, f1, f2));
+    return { ...r, cf, cb, bert, cf_s, cb_s, bert_s, f1, f2, pred };
+  });
+
+  const step6 = makeStep(6, "MinMaxScale + NMF + Decision Tree",
+    "Scale to [1,5] → extract 2 NMF latent factors → DTR predicts final rating",
+    "RUNNING", "#7c6af7",
+    `<div class="mono-block">
+<span class="dim"># Step 6a: MinMaxScaler [1,5] on all three scores</span>
+<span class="dim"># Step 6b: NMF(n_components=2) → Factor1 (quality), Factor2 (taste)</span>
+<span class="dim"># Step 6c: feature_vec = [cf_s, cb_s, bert_s, F1, F2]</span>
+<span class="dim"># Step 6d: dtr_model.predict(feature_vec) → star rating</span>
+
+${ scores.map(r=>`
+  <span class="hl2">${r.name}</span>
+    cf_s=${r.cf_s.toFixed(2)}  cb_s=${r.cb_s.toFixed(2)}  bert_s=${r.bert_s.toFixed(2)}
+    NMF → F1=<span class="hl">${r.f1}</span>  F2=<span class="hl">${r.f2}</span>
+    DTR → predict = <span class="hl3">${r.pred.toFixed(2)} ★</span>`).join('\n') }
+    </div>`,
+    500);
+  pipeline.appendChild(step6);
+  await delay(600); activateStep(step6, 'active');
+  await delay(900); activateStep(step6, 'done');
+  step6.querySelector('.step-badge').textContent = 'DTR PREDICT';
+
+  // ── STEP 7: Rank & Return ─────────────────────────────────────────────────
+  const sorted = [...scores].sort((a,b) => b.pred - a.pred);
+  const step7 = makeStep(7, "Rank by Predicted Rating",
+    "Sort all candidates by DTR predicted score — return top-10",
+    "RUNNING", "#00d4aa",
+    `<div class="mono-block">
+<span class="dim"># Sort by pred descending, return top-10</span>
+recommendations = sorted(candidates, key=lambda x: x['pred'], reverse=True)[:10]
+
+${sorted.map((r,i)=>`  #${i+1}  ${r.name.padEnd(28,' ')}  <span class="hl3">${r.pred.toFixed(2)} ★</span>`).join('\n')}
+    </div>`,
+    600);
+  pipeline.appendChild(step7);
+  await delay(700); activateStep(step7, 'active');
+  await delay(500); activateStep(step7, 'done');
+  step7.querySelector('.step-badge').textContent = `TOP ${sorted.length}`;
+
+  // ── RENDER RESULTS ────────────────────────────────────────────────────────
+  await delay(200);
+  const recList = document.getElementById('recList');
+  const resultsSection = document.getElementById('resultsSection');
+  resultsSection.style.display = 'block';
+  document.getElementById('resultsCount').textContent = `${sorted.length} results for ${uid.slice(0,18)}...`;
+
+  sorted.forEach((r, i) => {
+    const card = document.createElement('div');
+    card.className = 'rec-card';
+    card.style.animationDelay = (i * 60) + 'ms';
+    const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : 'rank-n';
+    const barW = Math.round(((r.pred - 1) / 4) * 100);
+    card.innerHTML = `
+      <div class="rank-badge ${rankClass}">${i < 3 ? ['①','②','③'][i] : '#'+(i+1)}</div>
+      <div class="rec-info">
+        <div class="rec-name">${r.name}</div>
+        <div class="rec-cat">${r.cat}</div>
+        <div class="rec-city">📍 ${r.city} &nbsp;·&nbsp; ${r.reviews} reviews</div>
+        <div class="score-pills">
+          <span class="pill pill-cf">CF ${r.cf.toFixed(2)}</span>
+          <span class="pill pill-cb">CB ${r.cb.toFixed(2)}</span>
+          <span class="pill pill-bert">BERT ${r.bert.toFixed(2)}</span>
+        </div>
+      </div>
+      <div class="rec-stars">
+        <div class="stars-val">${r.pred.toFixed(1)}</div>
+        <div class="stars-label">pred. stars</div>
+        <div class="star-bar"><div class="star-fill" style="width:${barW}%"></div></div>
+      </div>`;
+    recList.appendChild(card);
+  });
+}
+
+function toggleStep(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+buildQuickUsers();
+</script>
+</body>
+</html>
