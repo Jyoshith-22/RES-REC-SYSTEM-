@@ -94,7 +94,7 @@ BERT Sentiment Accuracy: **94.8%** · F1: ~0.94
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-username/food-recommendation-system.git
+git clone https://github.com/Jyoshith-22/food-recommendation-system.git
 cd food-recommendation-system
 
 # 2. Install dependencies
